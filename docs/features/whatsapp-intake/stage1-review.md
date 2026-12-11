@@ -1,5 +1,7 @@
 # Revisión final de Etapa 1 — GO técnico para despliegue piloto de la POC
 
+**Informe histórico previo a la publicación de la PR #14.** El merge y despliegue de esa base se autorizaron posteriormente y las pruebas reales de comunicación bidireccional se completaron. Los pendientes descritos abajo corresponden a aquel momento. Estado actual, revisión de `fix/whatsapp-audio-diagnostic`, retiro vigente confirmado manualmente y accesibilidad histórica pendiente: [cierre técnico de Etapa 1](./stage1-closeout.md). La consolidación actual está autorizada hasta commit, push, PR y verificación de CI; no autoriza merge, nuevos despliegues ni Etapa 2.
+
 Fecha: 11/12/2026. Rama: `feat/whatsapp-intake`. Revisión local, sin despliegue. **El responsable autorizó el flujo Git hasta la creación de la PR inclusive y la ejecución habitual de CI con su PostgreSQL descartable. No autoriza merge, despliegue manual, cambios cloud, acceso al piloto ni Etapa 2.**
 
 ## Dictamen y pendientes

@@ -6,11 +6,11 @@ import {
   GroqPocClient, MetaPocClient, MAX_AUDIO_BYTES, PocError, assertDemoDestination,
 } from "../src/modules/intake-assistant/infrastructure/poc-providers.ts";
 import { differingFields, extractionCases } from "./fixtures/whatsapp-intake.ts";
-import { parseExtractionArguments, runFixtureExtractions } from "./poc-extraction.ts";
-import { parseAudioArguments, assertAudioDiagnosticReference, audioComparisonReport, transcriptComparison } from "./poc-audio.ts";
+import { parseExtractionArguments, runFixtureExtractions, extractionDiagnosticReport, pocErrorReport } from "./poc-extraction.ts";
+import { parseAudioArguments, assertAudioDiagnosticReference, audioComparisonReport } from "./poc-audio.ts";
 
 // No dotenv, Prisma, application server or environment file is loaded by this CLI.
-const commands = ["config", "preflight", "extract", "audio", "whatsapp"] as const;
+const commands = ["config", "preflight", "extract", "audio", "whatsapp", "whatsapp-demo"] as const;
 const audioCasesSchema = z.array(z.strictObject({
   path: z.string().min(1), expectedTranscript: z.string().min(1),
 })).min(1).max(3);
@@ -26,6 +26,12 @@ function required(name: string) {
 }
 
 function report(value: object) { console.log(JSON.stringify(value)); }
+
+function parseWhatsAppArguments(args: readonly string[]) {
+  const evaluations = args.filter((arg) => arg === "--evaluate-extraction").length;
+  if (evaluations > 1 || (evaluations && !args.includes("--diagnostic"))) throw new PocError("INVALID_WHATSAPP_ARGUMENTS");
+  return { ...parseAudioArguments(args.filter((arg) => arg !== "--evaluate-extraction")), evaluateExtraction: evaluations === 1 };
+}
 
 async function localAudio(path: string) {
   const mimeType = extensions[extname(path).toLowerCase()];
@@ -49,31 +55,45 @@ async function localAudio(path: string) {
 
 async function main() {
   const command = process.argv[2] ?? "config";
-  if (!commands.includes(command as typeof commands[number]) || (!["extract", "audio"].includes(command) && process.argv.length > 3)) throw new PocError("INVALID_COMMAND");
+  if (!commands.includes(command as typeof commands[number]) || (!["extract", "audio", "whatsapp"].includes(command) && process.argv.length > 3)) throw new PocError("INVALID_COMMAND");
   const extractionOptions = command === "extract" ? parseExtractionArguments(process.argv.slice(3)) : null;
-  const audioOptions = command === "audio" ? parseAudioArguments(process.argv.slice(3)) : null;
+  const whatsappOptions = command === "whatsapp" ? parseWhatsAppArguments(process.argv.slice(3)) : null;
+  const audioOptions = command === "audio" ? parseAudioArguments(process.argv.slice(3)) : whatsappOptions;
   if (command === "config") {
     report({ command, networkCalls: 0, configuration: configurationStatus(process.env) });
     return;
   }
   // Manual assertions refer to checks performed in provider consoles, not API guarantees.
   requireLiveChecks(process.env);
+  if (command === "whatsapp-demo") {
+    if (process.env.POC_SEND_DEMO !== "true") throw new PocError("DEMO_SEND_NOT_ENABLED");
+    const meta = new MetaPocClient(metaConfiguration(process.env));
+    const recipient = required("WHATSAPP_TEST_RECIPIENT"), inboundAt = required("WHATSAPP_POC_LAST_INBOUND_AT");
+    assertDemoDestination(recipient, inboundAt);
+    const fixture = extractionCases.find((item) => item.id === "complete")!;
+    report({ step: "number", ...await meta.verifyNumber() });
+    const response = await meta.sendDemo(fixture.expected, recipient, inboundAt, Date.now(), "fixture-complete");
+    report({ step: "send", source: "fixture-complete", technicalDemo: true, accepted: response.accepted, deliveryVerified: false, webhookReplyVerified: false });
+    return; // No Groq configuration, model lookup, audio or extraction in this command.
+  }
   const groqConfig = groqConfiguration(process.env);
   const groq = new GroqPocClient(groqConfig);
   // Validate inputs before any provider call; a typo must not consume inference.
-  const meta = command === "preflight" || command === "whatsapp"
-    ? new MetaPocClient(metaConfiguration(process.env)) : null;
+  const metaConfig = command === "preflight" || command === "whatsapp" ? metaConfiguration(process.env) : null;
+  const meta = metaConfig ? new MetaPocClient(metaConfig) : null;
   const audioCases = command === "audio" ? audioCasesSchema.parse(JSON.parse(required("POC_AUDIO_CASES_JSON"))) : [];
   if (audioOptions?.diagnostic) for (const item of audioCases) assertAudioDiagnosticReference(item.expectedTranscript);
   const mediaId = command === "whatsapp" ? required("WHATSAPP_POC_MEDIA_ID") : "";
   if (mediaId && !/^\d{1,30}$/.test(mediaId)) throw new PocError("INVALID_MEDIA_ID");
   const expectedTranscript = command === "whatsapp" ? required("WHATSAPP_POC_EXPECTED_TRANSCRIPT") : "";
-  const send = command === "whatsapp" && process.env.POC_SEND_DEMO === "true";
+  if (command === "whatsapp" && audioOptions?.diagnostic) assertAudioDiagnosticReference(expectedTranscript);
+  // Diagnostics never need a destination/service window and cannot opt into sending.
+  const send = command === "whatsapp" && !audioOptions?.diagnostic && process.env.POC_SEND_DEMO === "true";
   const recipient = send ? required("WHATSAPP_TEST_RECIPIENT") : "";
   const inboundAt = send ? required("WHATSAPP_POC_LAST_INBOUND_AT") : "";
   if (send) assertDemoDestination(recipient, inboundAt);
   const reference = extractionCases.find((item) => item.id === (process.env.WHATSAPP_POC_REFERENCE_CASE ?? "complete"));
-  if (command === "whatsapp" && !reference) throw new PocError("INVALID_REFERENCE_CASE");
+  if (command === "whatsapp" && (!audioOptions?.diagnostic || whatsappOptions?.evaluateExtraction) && !reference) throw new PocError("INVALID_REFERENCE_CASE");
   report({ step: "models", ...await groq.verifyModels() });
   if (meta) report({ step: "number", ...await meta.verifyNumber() });
   if (command === "preflight") {
@@ -88,14 +108,33 @@ async function main() {
       report({ audio: index + 1, ...metrics, ...comparison });
       if (!comparison.matchesReference) process.exitCode = 1;
     }
-  } else if (command === "whatsapp" && meta) {
+  } else if (command === "whatsapp" && meta && metaConfig && audioOptions) {
     const { text, ...metrics } = await groq.transcribe(await meta.downloadAudio(mediaId));
-    const comparison = transcriptComparison(text, expectedTranscript);
+    const secrets = [
+      groqConfig.apiKey, metaConfig.accessToken,
+      process.env.WHATSAPP_APP_SECRET ?? "", process.env.WHATSAPP_VERIFY_TOKEN ?? "",
+    ];
+    const comparison = audioComparisonReport(text, expectedTranscript, audioOptions, secrets);
     report({ step: "whatsapp-audio", ...metrics, ...comparison });
+    if (whatsappOptions?.evaluateExtraction) {
+      if (!comparison.matchesReference) process.exitCode = 1;
+      try {
+        const result = await groq.extract(text, true);
+        const extraction = extractionDiagnosticReport(result.value, reference!.expected, secrets);
+        report({ step: "whatsapp-extraction", source: "whisper-transcript", referenceCase: reference!.id,
+          elapsedMs: result.elapsedMs, usage: result.usage, schemaValid: true, ...extraction });
+        if (extraction.differingFields.length) process.exitCode = 1;
+      } catch (error) {
+        report({ step: "whatsapp-extraction", source: "whisper-transcript", referenceCase: reference!.id, ...pocErrorReport(error, true) });
+        process.exitCode = 1;
+      }
+      return; // Extraction evaluation never sends, even when both comparisons match.
+    }
     if (!comparison.matchesReference) {
       process.exitCode = 1;
       return; // Do not send a summary when the reference transcript differs.
     }
+    if (audioOptions.diagnostic) return; // Stop before extraction and sending, even on an exact match.
     const result = await groq.extract(text);
     const fields = differingFields(result.value, reference!.expected);
     report({ step: "whatsapp-extraction", elapsedMs: result.elapsedMs, usage: result.usage, schemaValid: true, differingFields: fields });
@@ -108,8 +147,6 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  report(error instanceof PocError
-    ? { error: error.code, provider: error.provider, status: error.status, retryAfterSeconds: error.retryAfterSeconds }
-    : { error: "LOCAL_CONFIGURATION_OR_INPUT_ERROR" });
+  report(pocErrorReport(error));
   process.exitCode = 1;
 });
