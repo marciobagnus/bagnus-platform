@@ -45,6 +45,15 @@ function withoutBoundaryPunctuation(value: string) {
   return value.replace(/^[¿¡«“"'([{]+|[.,;:!?»”"')\]}]+$/gu, "");
 }
 
+function contentWords(value: string) {
+  return words(value).map(withoutBoundaryPunctuation).filter(Boolean);
+}
+
+// Auxiliary format comparison only; never replaces matchesReference.
+export function contentTranscriptComparison(actual: string, expected: string) {
+  return contentWords(actual).join(" ") === contentWords(expected).join(" ");
+}
+
 function alignment(reference: readonly string[], actual: readonly string[]) {
   const width = actual.length + 1;
   const distance = new Uint16Array((reference.length + 1) * width);
@@ -113,8 +122,8 @@ export function audioComparisonReport(
   assertAudioDiagnosticReference(actual);
   const referenceWords = words(expected), actualWords = words(actual);
   const strictWer = alignment(referenceWords, actualWords);
-  const referenceContent = referenceWords.map(withoutBoundaryPunctuation).filter(Boolean);
-  const actualContent = actualWords.map(withoutBoundaryPunctuation).filter(Boolean);
+  const referenceContent = contentWords(expected);
+  const actualContent = contentWords(actual);
   const contentWer = alignment(referenceContent, actualContent);
   const criticalDifferences = contentWer.differences.map((edit) => ({
     ...edit, reasons: criticalReasons(edit, referenceContent, actualContent),

@@ -270,10 +270,14 @@ export function assertOfficialMediaUrl(value: string) {
   return url.toString();
 }
 
-export function buildDemoMessage(value: IntakeExtraction) {
+type DemoSource = "audio" | "fixture-complete";
+
+export function buildDemoMessage(value: IntakeExtraction, source: DemoSource = "audio") {
   const show = (text: string | null) => text ?? "sin informar";
   const body = [
-    "DEMO — DATOS FICTICIOS. No registra ingresos.",
+    source === "fixture-complete"
+      ? "DEMO TÉCNICA — DATOS FICTICIOS. Fixture complete; no es resultado del audio recibido. No registra ingresos."
+      : "DEMO — DATOS FICTICIOS. No registra ingresos.",
     `Cliente: ${show(value.customer.name)} ${show(value.customer.lastName)}`,
     ...["dni", "phone", "email", "address"].map((key) => `${key}: ${show(value.customer[key as keyof typeof value.customer])}`),
     ...Object.entries(value.machine).map(([key, text]) => `${key}: ${show(text)}`),
@@ -334,13 +338,13 @@ export class MetaPocClient {
     return audio;
   }
 
-  async sendDemo(value: IntakeExtraction, recipient: string, lastInboundAt: string, now = Date.now()) {
+  async sendDemo(value: IntakeExtraction, recipient: string, lastInboundAt: string, now = Date.now(), source: DemoSource = "audio") {
     assertDemoDestination(recipient, lastInboundAt, now);
     const parsed = intakeExtractionSchema.safeParse(value);
     if (!parsed.success) throw new PocError("INVALID_DEMO_PROPOSAL");
     const response = decode(await this.call(`${this.config.phoneNumberId}/messages`, {
       messaging_product: "whatsapp", recipient_type: "individual", to: recipient,
-      ...buildDemoMessage(parsed.data),
+      ...buildDemoMessage(parsed.data, source),
     }), z.object({ messages: z.array(z.object({ id: z.string().min(1) })).min(1) }), "meta");
     // Acceptance is not evidence of delivery. Keep the identifier in memory only.
     return { accepted: true, messageId: response.messages[0].id };

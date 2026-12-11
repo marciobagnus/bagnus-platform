@@ -1,8 +1,26 @@
 # Webhook temporal de WhatsApp — Etapa 1
 
-Estado: implementación local lista para revisión; **no desplegada**. Rama: `feat/whatsapp-intake`. No autoriza Etapa 2 ni modifica el dominio, PostgreSQL o los proveedores. Evidencias de IA: [POC de proveedores](./poc-providers.md).
+Estado: **POC técnicamente completada; receptor deshabilitado en la configuración vigente**, según confirmación manual del responsable. La base se publicó mediante merge autorizado de la PR #14 a `main` (`f73ba68`); Vercel informó Production exitoso. Durante las pruebas se comprobaron GET sin parámetros → 400, POST sin firma → 401, validación del callback/Verify Token y suscripción a `messages` en Meta, audio entrante y retorno del botón. Después del retiro confirmado, GET y POST devuelven 404. La ampliación en `fix/whatsapp-audio-diagnostic` modifica utilidades locales, comparación diagnóstica, rotulado opcional de demo en el adaptador Meta y pruebas/documentación, sin cambiar el código del receptor ni variables cloud. Consolidación Git autorizada hasta la PR y CI, sin merge ni nuevos despliegues. No autoriza Etapa 2. Evidencia y revisión histórica pendiente: [cierre técnico](./stage1-closeout.md).
 
-Revisión final: [stage1-review.md](./stage1-review.md), con mensaje de commit, descripción de PR y procedimiento de publicación/rollback. Dictamen actual **GO técnico para la POC**: build completo con salida 0 y proxy exclusivo de Google Fonts; **Only build production** y Node.js 24.x confirmados manualmente. El flujo Git hasta la PR está autorizado; siguen pendientes la autorización explícita de merge/publicación y la posterior comprobación HTTPS/Meta.
+Revisión previa: [stage1-review.md](./stage1-review.md), con evidencia del build y procedimiento de publicación/rollback. El merge y su despliegue automático se autorizaron después de ese informe y finalizaron correctamente. Esta entrega local no autoriza una nueva publicación ni cambios en Vercel/Meta.
+
+Última muestra real: descarga del OGG de **19,1735 s** y transcripción exitosas; última latencia de Whisper **558 ms** (ejecuciones previas: 527/534 ms), **7/8 campos correctos** por revisión manual, WER estricto **22,22%** y de contenido **18,52%**. El diagnóstico identificó **Ana → A** y guiones en lugar de espacios en el teléfono. GPT-OSS: **1140 ms**, **1316 tokens totales**, esquema válido, **6/8 campos semánticamente correctos**, nombre/apellido nulos ante ambigüedad. El teléfono del audio difiere del fixture original y sus dígitos se conservaron correctamente en ambos pasos. Conservar los esperados; una diferencia contra el fixture no es por sí sola un fallo semántico. Evidencia ampliada: [POC de proveedores](./poc-providers.md).
+
+Los siguientes comandos quedan como referencia de las pruebas ya completadas, no como solicitud de repetirlas. Para evaluar el extractor sobre el texto obtenido aunque exista diferencia literal, sin enviar mensajes:
+
+```powershell
+node --import tsx scripts/poc-whatsapp-intake.ts whatsapp --diagnostic --confirm-fictitious-audio --evaluate-extraction
+```
+
+Sin `--evaluate-extraction`, el diagnóstico sigue limitado a Whisper. Con esa opción ejecuta una extracción y registra sus resultados por separado; ambos modos exigen consentimiento y nunca envían, aunque `POC_SEND_DEMO=true`. Para probar solo el transporte del fixture `complete`, con destinatario/ventana vigentes y confirmaciones globales ya verificadas:
+
+```powershell
+$env:POC_SEND_DEMO = 'true'
+node --import tsx scripts/poc-whatsapp-intake.ts whatsapp-demo
+Remove-Item Env:POC_SEND_DEMO
+```
+
+`whatsapp-demo` envía una demo técnica rotulada como fixture, sin Whisper ni GPT-OSS. No modifica este receptor. El responsable confirmó manualmente la recepción en WhatsApp y pulsó Confirmar: Vercel observó `whatsapp_poc_button`, `action=confirm`, `version=1`, `demoId` presente y HTTP 200. No se guarda el valor de ese ID. La evidencia de entrega/retorno es externa al CLI, que solo informa aceptación. Se probaron audio/extracción y transporte del fixture por separado, sin validar un ingreso automático ni crear órdenes. Estas pruebas reales fueron ejecutadas por el responsable, no por el agente.
 
 ## Alcance y decisiones
 
@@ -77,7 +95,7 @@ $env:WHATSAPP_POC_MEDIA_ID = Read-Host 'Media ID del audio ficticio observado'
 node --import tsx scripts/poc-whatsapp-intake.ts whatsapp
 ```
 
-Mantener `WHATSAPP_POC_EXPECTED_TRANSCRIPT` y `WHATSAPP_POC_REFERENCE_CASE` con la referencia original correcta. Esta utilidad hace llamadas reales y debe ejecutarla el responsable, no CI. Si falla la comparación estricta —por ejemplo, el cero omitido en el teléfono— se detiene sin enviar resumen. No alterar la referencia para habilitarlo; grabar una nueva muestra con su propia referencia si se necesita continuar la evaluación.
+Mantener `WHATSAPP_POC_EXPECTED_TRANSCRIPT` y `WHATSAPP_POC_REFERENCE_CASE` con las referencias originales. Esta utilidad hace llamadas reales y debe ejecutarla el responsable, no CI. Si falla la comparación estricta —por ejemplo, el cero omitido en la muestra anterior— el modo normal se detiene sin enviar resumen. No alterar la referencia para habilitarlo. El diagnóstico explícito con `--evaluate-extraction` permite evaluar GPT-OSS sin enviar; `whatsapp-demo` comprueba el transporte con el fixture fijo por separado. La revisión manual distingue los dígitos reales del audio de los del fixture, sin reinterpretar una diferencia de referencia como error del modelo.
 
 El envío sigue requiriendo `POC_SEND_DEMO=true`, destinatario autorizado y `WHATSAPP_POC_LAST_INBOUND_AT` dentro de la ventana permitida. Usar el `sentAt` del mensaje entrante observado cuando corresponde, sin reemplazarlo por la hora actual ni la de una reentrega. No se habilita el envío por desplegar el receptor.
 
@@ -93,7 +111,7 @@ Textos, estados de envío, campos no suscritos y botones que no correspondan al 
 
 ## Futuro despliegue y configuración Meta — ejecutar solo con autorización
 
-**Esta entrega no publica ni modifica Vercel/Meta.** La autorización debe comprender expresamente la configuración de variables y la publicación del cambio revisado. La rama sigue siendo `feat/whatsapp-intake`; no se hizo commit, push ni merge.
+**Procedimiento conservado como referencia:** la base se publicó con autorización mediante la PR #14. No repetir estos pasos para usar el nuevo diagnóstico local; esta ampliación no publica ni modifica Vercel/Meta. Cualquier publicación o cambio cloud posterior necesita autorización específica.
 
 1. Revisar este cambio y sus pruebas. Verificar en Vercel que el proyecto y dominio sean los indicados, Production siga apuntando a `main` y Preview continúe omitido. No crear un proyecto o base adicional, ni conectar Preview a `bagnus_pilot`.
 2. El responsable confirmó Override activo con `npx prisma generate && npm run build`. Mantenerlo: genera cliente y compila, sin migraciones, seeds ni comandos de base. No agregar ninguno al build. No es necesario verificar/respaldar la base para este receptor porque no accede a ella; la condición sigue vigente para futuras migraciones.
@@ -103,9 +121,9 @@ Textos, estados de envío, campos no suscritos y botones que no correspondan al 
 6. En Meta, abrir la **misma app de pruebas** → WhatsApp → Configuration; para apps basadas en el caso de uso, Use cases → Customize → Configuration. Configurar Callback URL exacta `https://bagnus-platform-pilot.vercel.app/api/webhooks/whatsapp` y pegar el verify token privado. Elegir **Verify and save**. El GET debe responder 200 con el challenge.
 7. Suscribirse únicamente al campo **messages** de `whatsapp_business_account`. Confirmar que esa app esté suscrita a la WABA de pruebas correspondiente; tener la URL verificada por sí solo no acredita esa suscripción. Si no llegan eventos, revisar la suscripción y los IDs en Meta antes de cambiar código o permisos. No suscribir una cuenta/número comercial ni otros campos innecesarios. Referencia oficial: [webhooks WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview/).
 8. Ejecutar una única nota ficticia y comprobar la captura como se indicó arriba. Los ejemplos sintéticos del dashboard pueden usar una WABA/teléfono/remitente distintos: la aplicación los rechazará deliberadamente. No ampliar la autorización para aceptar esos ejemplos.
-9. Una vez disponible una muestra que cumpla las comparaciones estrictas, verificar el envío y botón de demo. Registrar resultados reales y detenerse para revisión; no habilitar Etapa 2.
+9. Evaluar audio/extracción con el diagnóstico consentido y el envío/botón con `whatsapp-demo` por separado, conservando la validación estricta normal. Ambas comprobaciones ya fueron reportadas como completadas; no es necesario repetirlas para este cierre. No presentar el fixture enviado como resultado del audio ni habilitar Etapa 2.
 
-El primer build del snapshot Linux sin red falló al obtener las fuentes Google existentes. La continuación permitió únicamente Google Fonts por un proxy separado, manteniendo el build sin rutas externas directas, con base ficticia y sin archivos de entorno: el comando exacto de Vercel terminó con **salida 0**, incluido `/api/webhooks/whatsapp` como ruta dinámica. La regeneración normal de tipos y TypeScript completo también pasaron. No se ejecutó el pipeline remoto de Vercel. La prueba local invoca los exports reales de la ruta y comprueba la ausencia de imports de autenticación/Prisma. La verificación por HTTPS sigue pendiente de autorización y despliegue.
+El primer build del snapshot Linux sin red falló al obtener las fuentes Google existentes. La continuación permitió únicamente Google Fonts por un proxy separado, manteniendo el build sin rutas externas directas, con base ficticia y sin archivos de entorno: el comando exacto de Vercel terminó con **salida 0**, incluido `/api/webhooks/whatsapp` como ruta dinámica. La regeneración normal de tipos y TypeScript completo también pasaron. Después del merge autorizado, Vercel informó un despliegue Production exitoso. El responsable acreditó posteriormente las dos comprobaciones HTTPS indicadas, la configuración Meta, el audio y el botón. Estos ensayos puntuales no reemplazan las pruebas de seguridad ni demuestran entrega durable. La prueba local invoca los exports reales de la ruta y comprueba la ausencia de imports de autenticación/Prisma.
 
 Si falta la suscripción de la app a la WABA, estas son las operaciones oficiales de [Subscribed Apps](https://developers.facebook.com/documentation/business-messaging/whatsapp/reference/whatsapp-business-account/subscribed-apps-api). Ejecutarlas manualmente **solo después de autorizar la configuración Meta**, en la terminal privada con las variables Meta del preflight. No ejecutarlas automáticamente ni con cuentas ajenas al recurso de pruebas:
 
@@ -134,6 +152,8 @@ La documentación específica de [WhatsApp sobre fallos de entrega](https://deve
 
 Al terminar la sesión o ante tráfico inesperado, **desuscribir primero el webhook de pruebas en Meta** y luego, con autorización de configuración/publicación, quitar o poner en `false` `WHATSAPP_POC_WEBHOOK_ENABLED` y publicar ese cambio de entorno. El flag devuelve 404; no hay aceptación silenciosa de nuevos mensajes con el receptor apagado. Una modificación de variables de Vercel no cambia una función ya desplegada hasta desplegar de nuevo. No tocar los datos ni otras rutas. Conservar el registro de resultados ficticios, no dumps de eventos.
 
+**Retiro de la configuración vigente confirmado manualmente el 11/12/2026, aproximadamente a las 18:20 de Argentina (UTC-3):** el responsable desuscribió `messages` en Meta, puso `WHATSAPP_POC_WEBHOOK_ENABLED=false` en Production y publicó esa configuración mediante redeploy. GET y POST posteriores sobre `/api/webhooks/whatsapp` en el dominio vigente devolvieron 404 Not Found y texto `Not found`. El agente solo registra la evidencia recibida, sin repetir solicitudes ni realizar cambios cloud. **Pendiente restante:** revisar la accesibilidad de los despliegues históricos; no se infiere su estado desde el 404 del dominio vigente. Detalle en [stage1-closeout.md](./stage1-closeout.md).
+
 Antes de operación real, reemplazar este receptor observacional por la recepción durable de Etapa 2 bajo nueva aprobación, y revisar privacidad, identidades, hosting y recuperación. No presentar este webhook temporal como el receptor definitivo del asistente.
 
 ## Verificación local
@@ -146,4 +166,4 @@ npm run lint -- --max-warnings 0
 
 Los tests usan cuerpos, IDs y credenciales ficticios y bloquean llamadas externas en la prueba de la ruta. Cubren GET, HMAC/bytes originales, firmas malformadas, cierre por configuración, autorización de lotes completos, límites/timeout, privacidad de logs, botones existentes, ignorados, duplicados y errores del sink. No necesitan servidor, `.env` ni PostgreSQL.
 
-Resultado ejecutado: **18/18 pruebas del webhook** y **157/157 de la suite unitaria completa**, sin fallos; lint correcto. En la revisión final también pasaron `next typegen` y TypeScript completo, incluidos los validadores regenerados, tanto en el snapshot como en el checkout. La continuación resolvió el fallo anterior de fuentes con egreso exclusivo por proxy y validó el build completo con salida 0. No se repitieron pruebas sin cambios funcionales; la configuración HTTPS/Meta real todavía no está validada.
+Resultados de la base publicada: **18/18 pruebas del webhook** y **157/157 de la suite unitaria completa**, sin fallos; lint correcto. También pasaron `next typegen`, TypeScript completo, build aislado y los CI de PR/main. En el cierre local se volvió a ejecutar la suite completa ampliada: **178/178**, con lint y TypeScript completo correctos, incluidas las pruebas del receptor sin cambios. El responsable reportó audio y retorno real de Confirmar. El diagnóstico local y sus nuevas pruebas se documentan en [poc-providers.md](./poc-providers.md); no se volvió a publicar ni se modificó el código del receptor.

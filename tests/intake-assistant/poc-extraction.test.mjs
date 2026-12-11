@@ -170,13 +170,16 @@ test("diagnóstico mantiene el rechazo de JSON/schema inválidos y eliminaciones
   }
 });
 
-test("CLI prohíbe diagnóstico para WhatsApp y selección arbitraria antes de consultar proveedores", () => {
+test("CLI rechaza diagnóstico de WhatsApp sin consentimiento y selección arbitraria antes de consultar proveedores", () => {
   const env = { ...process.env };
   for (const name of Object.keys(env)) if (/^(GROQ_|WHATSAPP_|POC_|DATABASE_URL$)/.test(name)) delete env[name];
   const script = fileURLToPath(new URL("../../scripts/poc-whatsapp-intake.ts", import.meta.url));
-  for (const args of [["whatsapp", "--diagnostic"], ["extract", "--case", "unknown"]]) {
+  for (const [args, code] of [
+    [["whatsapp", "--diagnostic"], "FICTITIOUS_AUDIO_CONFIRMATION_REQUIRED"],
+    [["extract", "--case", "unknown"], "INVALID_EXTRACTION_CASE"],
+  ]) {
     const child = spawnSync(process.execPath, ["--import", "tsx", script, ...args], { env, encoding: "utf8" });
     assert.equal(child.status, 1, child.stderr);
-    assert.match(JSON.parse(child.stdout).error, /^INVALID_(COMMAND|EXTRACTION_CASE)$/);
+    assert.equal(JSON.parse(child.stdout).error, code);
   }
 });

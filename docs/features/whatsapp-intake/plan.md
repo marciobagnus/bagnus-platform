@@ -2,6 +2,8 @@
 
 Fecha: 11/12/2026. Rama: `feat/whatsapp-intake`.
 
+**Estado de cierre:** la base de Etapa 1 se publicó mediante la PR #14 con autorización posterior a este plan. El responsable completó pruebas reales de audio, extracción y transporte bidireccional de una demo independiente. La consolidación en `fix/whatsapp-audio-diagnostic` está autorizada hasta commit, push, PR y verificación de CI, sin merge ni nuevos despliegues. [Cierre técnico y operativo vigente](./stage1-closeout.md): viabilidad tecnológica demostrada, fiabilidad operativa no demostrada; desuscripción Meta, flag deshabilitado/redeploy en Vercel y GET/POST 404 confirmados manualmente el 11/12/2026 aproximadamente a las 18:20 UTC-3. Queda pendiente revisar la accesibilidad de despliegues históricos. Las restricciones y autorizaciones iniciales citadas abajo se conservan como historia del plan.
+
 Este documento registra la arquitectura aprobada y la aclaración posterior del responsable. Reemplaza las propuestas anteriores de crear otro proyecto Vercel y otra base cloud permanente. La implementación autorizada comprende documentación y **exclusivamente Etapa 1**. Evidencias, configuración y pendientes: [POC de proveedores](./poc-providers.md).
 
 ## 1. Entorno y límites
@@ -16,7 +18,7 @@ Bagnus Platform está íntegramente en fase piloto: no se utiliza operativamente
 - Preparar la separación futura de ambientes mediante configuración y adaptadores; no implementar infraestructura anticipada de producción.
 - Objetivo de costo incremental: USD 0. No habilitar pagos, upgrades ni contratar servicios.
 
-**No están autorizados despliegues, migraciones, escrituras sobre PostgreSQL cloud, cambios en los casos de uso existentes, commits, push ni merge.** Esta etapa no necesita `DATABASE_URL` y no accede a ninguna base.
+**Autorización inicial:** no comprendía despliegues, migraciones, escrituras sobre PostgreSQL cloud, cambios en los casos de uso existentes, commits, push ni merge. El flujo Git/publicación de la PR #14 recibió aprobación específica posterior. La consolidación actual autoriza commit, push, PR y CI habitual con base descartable; no merge, nuevos despliegues ni cambios cloud. La utilidad de POC no necesita `DATABASE_URL` ni accede a ninguna base.
 
 ## 2. Arquitectura conservada
 
@@ -57,9 +59,9 @@ Utilidad local explícita, independiente de Next.js y Prisma. No cargar dotenv n
 
 No ejecutar evaluaciones reales desde CI por defecto. Las llamadas reales requieren credenciales disponibles en el proceso y confirmación manual de cuota gratuita y datos ficticios. No reintentar automáticamente 401/403/429/errores de red; detener y documentar. No sustituir modelos ni proveedores automáticamente.
 
-La recepción completa requiere un endpoint HTTPS adecuado. El receptor temporal de Etapa 1 quedó preparado localmente en `/api/webhooks/whatsapp`, sin persistencia ni efectos de negocio, por autorización posterior del responsable. Su alcance, seguridad, logs mínimos y límites se documentan en [POC webhook](./poc-webhook.md). Obtener autorización específica antes de publicarlo en el proyecto existente `bagnus-platform-pilot`; no reutilizarlo como receptor definitivo del asistente.
+La recepción completa requiere un endpoint HTTPS adecuado. El receptor temporal de Etapa 1 se publicó en `/api/webhooks/whatsapp` con autorización posterior del responsable, sin persistencia ni efectos de negocio. Su alcance, seguridad, logs mínimos y límites se documentan en [POC webhook](./poc-webhook.md). Se reutilizó `bagnus-platform-pilot`; no reutilizar el receptor observacional como receptor definitivo del asistente. Cualquier nueva publicación requiere autorización específica.
 
-**Registro de autorización:** inicialmente las cuentas no estaban configuradas y se autorizó preparar utilidad/adaptadores con respuestas simuladas. Luego el responsable ejecutó las pruebas reales y autorizó preparar localmente el webhook mínimo seguro. Evidencia actual en [POC de proveedores](./poc-providers.md): preflight exitoso, cinco fixtures coincidentes al menos una vez y audio procesado con un error crítico de teléfono. El despliegue y la recepción real por webhook siguen pendientes de autorización específica; detenerse al entregar código, pruebas y guía, sin avanzar a Etapa 2.
+**Registro de autorización:** inicialmente las cuentas no estaban configuradas y se prepararon utilidad/adaptadores con respuestas simuladas. Posteriormente se autorizaron el webhook, la PR #14, su merge y despliegue automático. El responsable ejecutó las pruebas reales y confirmó HTTPS, audio, extracción, entrega de la demo independiente y retorno del botón. Se conservan los errores históricos y las limitaciones de exactitud en [POC de proveedores](./poc-providers.md). Tras confirmar manualmente el retiro de la configuración vigente, autorizó consolidar estos cambios hasta la PR y verificar su CI, sin merge, nuevas modificaciones cloud ni Etapa 2.
 
 ## 4. Aceptación, pruebas y roadmap
 
