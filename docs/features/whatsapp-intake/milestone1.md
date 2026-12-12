@@ -2,7 +2,13 @@
 
 Fecha: 11/12/2026. Rama `feat/whatsapp-intake-h1`. Alcance autorizado: [plan MVP](./plan.md); preparación cloud separada en [Hito 0](./milestone0-checklist.md).
 
+Estado actualizado — 12/12/2026: PR #16 abierta, head `4f411489b564bffe85487188824d5f057dd47cc0`; CI #38 aprobado con **199 unitarias y 58 integraciones**, sin omisiones. Después del ensayo local aprobado, las tres migraciones se autorizaron y aplicaron sobre Neon `production` / `bagnus_pilot`: salida **0**, **17 aplicadas sin pendientes**, preservación/integridad correctas y tablas H1 vacías. Evidencia en [migration-rehearsal.md](./migration-rehearsal.md). El piloto sigue sin uso; webhook/recuperación siguen 404. No hay autorización para merge, despliegue o habilitación. La evidencia histórica siguiente conserva las cifras de cada ejecución anterior.
+
 ## Qué implementa
+
+Autorización posterior del 12/12/2026: el responsable autorizó el lote de tres migraciones en Neon `production` / `bagnus_pilot`, sin exigir pausa formal de Vercel tras verificar ausencia de escritores. La ejecución cloud se completó correctamente con las precondiciones y resultados de [migration-rehearsal.md](./migration-rehearsal.md); esta autorización no incluye merge, despliegue o habilitación del asistente.
+
+Autorización siguiente del 12/12/2026: aprobados commit/push de los tres documentos pendientes, descripción definitiva de PR #16, CI del último commit y squash merge con publicación automática en el proyecto existente. **Los tres modos permanecen deshabilitados**. No se autorizan nuevas migraciones cloud, seeds, resets, Schedules ni Hito 2. La comprobación posterior de publicación debe distinguirse de esta autorización.
 
 Audio firmado/autorizado → persistencia antes del ACK → trabajo automático `after()` → descarga Meta/Whisper/GPT-OSS → borrador y respuesta pendiente en una transacción → envío de vista previa de texto. La recuperación usa el mismo procesador a través de un endpoint autenticado; no hay PC, CLI ni cola externa en el recorrido cloud previsto.
 
@@ -184,9 +190,9 @@ La corrección afecta únicamente workflow, helper/pruebas y esta documentación
 
 El responsable aprobó la auditoría y autorizó verificar compatibilidad con `origin/main`, revisar los 27 archivos, crear el commit acordado, publicar la rama y crear la PR, comprobando el CI remoto incluidas las unitarias e integraciones conjuntas. No autoriza merge, despliegues ni operaciones cloud. La comparación tras `git fetch origin` dio `HEAD...origin/main = 0/0` sobre `e4c97e2`, sin cambios remotos nuevos.
 
-Comprobaciones cloud declaradas por el responsable, sin acceso del agente: Fluid Compute habilitado; Schedules disponible sin uso; consumos Vercel/Neon bajos; datos exclusivamente de demostración y sin operación en `bagnus_pilot`; 14 migraciones aplicadas, dos anteriores pendientes en `main` además de H1; rama temporal `backup-pre-intake-h1` creada. **El contenido del respaldo y su restauración siguen sin verificar.** La reconciliación del historial y la revisión de las migraciones anteriores son pendientes previos a migrar/publicar, como detalla [Hito 0](./milestone0-checklist.md).
+Comprobaciones cloud declaradas al autorizar la consolidación Git, sin acceso del agente: Fluid Compute habilitado; Schedules disponible sin uso; consumos Vercel/Neon bajos; datos exclusivamente de demostración y sin operación en `bagnus_pilot`; 14 migraciones aplicadas, dos anteriores pendientes en `main` además de H1; rama temporal `backup-pre-intake-h1` creada. En ese momento su contenido no estaba verificado. **Actualización posterior:** el responsable verificó manualmente los diez conteos y exportó el dump; restauración y ensayo local aprobados. Los nombres de las tres migraciones y su alcance constan en [Hito 0](./milestone0-checklist.md).
 
-### Commit y Pull Request propuestos — no ejecutados
+### Commit y Pull Request — descripción actualizada de PR #16
 
 Mensaje de commit y título de PR:
 
@@ -194,7 +200,7 @@ Mensaje de commit y título de PR:
 feat(intake-assistant): add durable H1 WhatsApp previews and recovery
 ```
 
-Descripción propuesta:
+Descripción de la PR corregida el 12/12/2026, sin modificar commits. El siguiente texto incorpora además el ensayo y la migración cloud posteriores; esas actualizaciones adicionales todavía no se publicaron en GitHub:
 
 ```markdown
 Los audios autorizados de WhatsApp se guardan antes del ACK y generan una vista previa automática con Meta/Whisper/GPT-OSS, sin registrar ingresos de negocio. Un outbox durable y un endpoint autenticado permiten recuperar interrupciones sin reenviar automáticamente respuestas de resultado incierto.
@@ -204,11 +210,13 @@ Los audios autorizados de WhatsApp se guardan antes del ACK y generan una vista 
 - Incorpora migración aditiva transaccional, FKs compuestas por usuario y restricciones de integridad. Protege las conexiones descartables contra parámetros que desvíen el destino. No modifica casos de uso, modelos de IA/prompts ni dependencias.
 - Actualiza roadmap, checklist H0 y evidencia de revisión. Completar/corregir/confirmar pertenece a Hito 2 y no está implementado.
 
-Validación local: 195 unitarias; 20 pruebas H1 en PostgreSQL descartable; 58 integraciones conjuntas (20 H1 + 38 históricas HTTP/repositorios); Prisma, TypeScript, lint y build completo aprobados. Se probó rollback de migración ante fallo tardío y revocación durante inferencias. Sin llamadas reales a proveedores ni acceso a bagnus_pilot. CI remoto pendiente de esta PR.
+Validación: CI remoto #38 aprobado sobre `4f411489b564bffe85487188824d5f057dd47cc0`: 199 unitarias y 58 integraciones (20 H1 + 38 históricas HTTP/repositorios), sin omisiones; Prisma, TypeScript, lint y build aprobados. Se probó rollback de la migración H1 ante fallo tardío y revocación durante inferencias. La corrección de red de CI identifica el clúster PostgreSQL descartable mediante `system_identifier`, obtenido del contenedor esperado, sin aceptar una IP privada arbitraria. El CI y los ensayos locales no llaman proveedores ni acceden a bagnus_pilot; la operación cloud posterior autorizada se detalla abajo. El nuevo commit exclusivamente documental debe tener su propio CI aprobado antes del merge.
 
-Preparación cloud informada por el responsable: Fluid Compute habilitado, Schedules disponible sin consumo y consumos Vercel/Neon bajos. bagnus_pilot contiene solo demostración y no se usa operativamente; tiene 14 migraciones aplicadas y dos anteriores pendientes en main, además de H1. backup-pre-intake-h1 está creado, pero su contenido/restauración no están verificados. No se accedió a Neon.
+CI: https://github.com/marciobagnus/bagnus-platform/actions/runs/48936667012
 
-Publicación: reconciliar las migraciones pendientes, revisar su alcance y verificar respaldo/restauración; obtener autorización antes de migrar. Solo la migración nueva H1 es aditiva; las anteriores incluyen transformación del workflow. Aplicar el lote revisado explícitamente fuera del build, con el orden y detención de escritores que corresponda. Revisar/autorizar merge, publicación y configuración de Production por separado; mantener flags apagados hasta el ensayo H1 autorizado y preparar recuperación programada.
+Migración cloud autorizada y ejecutada el 12/12/2026: `bagnus_pilot` contiene solo demostración y sigue sin uso. Tras comprobar respaldo/dump y ensayar localmente, se aplicaron exclusivamente `20260928090000_add_repair_resolution`, `20260928100000_contract_repair_workflow` y `20261211220000_whatsapp_intake_h1` en `production`, fuera del build. Salida 0; 17 migraciones/checksums exactos, cero pendientes/fallidas; registros preservados y siete órdenes transformadas exactamente. 22 FKs sin huérfanos, 57 índices válidos y tres tablas H1 vacías. TLS estricto y endpoint directo verificados. Sin escritores observados; el responsable autorizó no pausar Vercel y no usará el piloto hasta publicar la versión compatible. Webhook/recuperación siguen 404. Sin nuevos servicios, proveedores, configuración cloud ni despliegues; no se probó una restauración de rama Neon.
+
+Publicación: lote cloud ya aplicado y verificado; solo H1 fue aditiva, las anteriores transformaron el workflow. No reaplicar ni resolver migraciones automáticamente. El responsable autorizó el commit documental, squash merge de esta PR y despliegue automático, condicionado a CI del último head y ausencia de conflictos. Mantener los tres modos apagados; no modificar variables, Schedules o proveedores. El build conserva `npx prisma generate && npm run build`, sin migraciones. El ensayo cloud H1 y la recuperación programada requieren autorización posterior.
 
 Rollback: deshabilitar suscripción/procesamiento/recuperación con autorización y publicar esa configuración; conservar tablas aditivas y datos, sin resets ni eliminación de ingresos. Si la migración falla, detener publicación e inspeccionar esquema/registro de migraciones antes de resolver/reintentar.
 ```
@@ -216,7 +224,7 @@ Rollback: deshabilitar suscripción/procesamiento/recuperación con autorizació
 ## Pasos para probar Hito 1 en la nube — no ejecutados
 
 1. Completar comprobaciones manuales de [Hito 0](./milestone0-checklist.md), especialmente deployments históricos, operador, tokens, cuota y recursos de prueba.
-2. Obtener autorización específica, verificar datos ficticios del piloto y respaldo/restauración. Revisar esta migración y aplicarla explícitamente fuera del build mediante configuración segura sin dotenv; la configuración descartable no admite cloud.
+2. **Completado el 12/12:** autorización del lote, respaldo/restauración ensayados y migraciones cloud aplicadas fuera del build mediante configuración privada sin dotenv. No repetirlas; revisar el informe y el estado antes de la publicación. La configuración descartable continúa sin admitir cloud.
 3. Aprobar flujo Git/PR/publicación. Reutilizar Vercel existente, main y Only build production; no conectar Preview al piloto ni modificar el Build Command para migrar.
 4. Configurar secretos en Production y activar únicamente Hito 1/dry run. Mantener flag POC en `false`. Publicar esa configuración con autorización.
 5. Preparar un **Schedule estático** del proyecto existente que invoque POST de recuperación. Ejemplo para una futura configuración revisada; **no se creó `vercel.json` ni se activó el scheduler en esta entrega**:
