@@ -162,7 +162,21 @@ Para comprobarlo se reprodujeron ese comando y el fallback de configuración de 
 | TypeScript completo y lint sin warnings | Salida **0** |
 | `npx prisma generate && npm run build` sobre copia revisada | Salida **0**; ambas rutas nuevas/modificadas presentes |
 
-La copia de build de esta auditoría usó únicamente la conexión de su instancia descartable; el build previo utilizó conexión ficticia. Ninguno usó credenciales reales o base cloud. La ejecución en GitHub Actions remoto sigue pendiente del flujo Git/PR autorizado en el futuro: reproducirlo localmente no equivale a afirmar que el CI remoto ya corrió.
+La copia de build de esta auditoría usó únicamente la conexión de su instancia descartable; el build previo utilizó conexión ficticia. Ninguno usó credenciales reales o base cloud. Esta evidencia era local; el resultado de CI remoto y la corrección posterior se registran a continuación.
+
+### Corrección de identidad PostgreSQL en CI — 12/12/2026
+
+La [PR #16](https://github.com/marciobagnus/bagnus-platform/pull/16) ejecutó [CI #37](https://github.com/marciobagnus/bagnus-platform/actions/runs/48935008967): 195/195 unitarias, build, TypeScript, lint y migraciones correctos; integración 57/58, sin omisiones. El único fallo comparaba la dirección del servidor con `127.0.0.1`: el cliente usa ese host publicado por Docker, pero `inet_server_addr()` devuelve la IP interna del contenedor. El workflow y los logs confirman esa diferencia; no fue un acceso al piloto.
+
+El responsable autorizó exclusivamente esta corrección y su commit/push en la misma rama:
+
+- **Local descartable:** exige `INTAKE_TEST_DATABASE_URL`, host de URL y dirección observada `127.0.0.1`, nombre `bagnus_intake_test_*` y coincidencia exacta de base/usuario/puerto con la URL. El runner sigue creando/verificando su propia instancia y nunca toma `DATABASE_URL` como fallback local.
+- **GitHub Actions descartable:** sin URL local explícita, exige `GITHUB_ACTIONS=true`, URL cliente loopback, base `bagnus_ci`, usuario `bagnus`, puerto 5432 y `INTAKE_CI_POSTGRES_SYSTEM_ID`. El nuevo paso del workflow obtiene este identificador con `docker exec` sobre **`job.services.postgres.id`**, directamente del servicio temporal de ese job. La conexión de pruebas debe devolver ese mismo `system_identifier`, además de base/usuario/puerto esperados; no depende de una IP Docker fija ni de aceptar rangos privados. No se agrega ningún servicio.
+- La validación real de identidad se ejecuta en `before()` de la suite H1, antes de escribir fixtures. Se mantienen el test original y toda la batería HTTP histórica, sin `skip` ni warnings que sustituyan errores.
+- Se conservan las restricciones de protocolo, host cliente, esquema y parámetros de URL; `bagnus_pilot`, otros hosts y parámetros de red quedan rechazados antes de conectar. Las regresiones también rechazan un clúster distinto aunque su IP sea privada y válida.
+- El identificador esperado se captura para este job, no es un secreto ni una constante del repositorio. No se consulta ni documenta un identificador de Neon. `pg_control_system()` solo se usa con el usuario administrador del servicio descartable de CI; no requiere cambiar roles cloud. Referencias: [PostgreSQL](https://www.postgresql.org/docs/18/functions-info.html#FUNCTIONS-PG-CONTROL-DATA), [servicios PostgreSQL de Actions](https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers).
+
+La corrección afecta únicamente workflow, helper/pruebas y esta documentación. No cambia código funcional, schema, migraciones, proveedores ni configuración cloud. Validación local: 21/21 unitarias H1 (cuatro regresiones nuevas), 20/20 integraciones H1 sobre instancia nueva descartable, TypeScript completo y lint. El nuevo CI remoto se comprobará después del commit correctivo; no se afirma anticipadamente su aprobación.
 
 **Dictamen:** GO técnico local, condicionado a CI remoto aprobado y a completar y autorizar los requisitos cloud de Hito 0 antes de publicar/activar. Sin hallazgos bloqueantes abiertos en el alcance revisado. No representa aprobación operativa de precisión, de Hito 2 ni autorización de despliegue.
 

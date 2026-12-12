@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import net from "node:net";
+import { intakeTestDatabase, assertIntakeTestIdentity } from "../helpers/intake-test-database.ts";
 import { createIntakeWebhookHandlers } from "../../src/app/api/webhooks/whatsapp/intake-handlers.ts";
 import { createIntakeRecoveryHandler } from "../../src/app/api/intake-assistant/recover/handlers.ts";
 import { collectIntakeEvents, intakeConfiguration, processingFailure } from "../../src/modules/intake-assistant/infrastructure/intake-configuration.ts";
@@ -10,6 +11,47 @@ import { MetaPocClient, metaConfiguration, PocError } from "../../src/modules/in
 import { extractionCases } from "../../scripts/fixtures/whatsapp-intake.ts";
 
 const now = new Date("2026-12-11T21:00:00Z");
+
+const ciDatabase = {
+  GITHUB_ACTIONS: "true", DATABASE_URL: "postgresql://bagnus:fictitious@127.0.0.1:5432/bagnus_ci?schema=public",
+  INTAKE_CI_POSTGRES_SYSTEM_ID: "1234567890123456789",
+};
+test("identidad distingue la instancia local explícita del servicio descartable de GitHub Actions", () => {
+  assert.equal(intakeTestDatabase(ciDatabase).mode, "github-actions");
+  const local = intakeTestDatabase({ ...ciDatabase, INTAKE_TEST_DATABASE_URL: "postgresql://intake_test@127.0.0.1:5439/bagnus_intake_test_guard" });
+  assert.equal(local.mode, "local");
+  assert.equal(local.port, 5439);
+});
+test("CI rechaza base, usuario, puerto, huella o URL ajenos antes de abrir conexiones", () => {
+  for (const overrides of [
+    { GITHUB_ACTIONS: undefined }, { INTAKE_CI_POSTGRES_SYSTEM_ID: undefined }, { INTAKE_CI_POSTGRES_SYSTEM_ID: "invalid" },
+    { DATABASE_URL: ciDatabase.DATABASE_URL.replace("bagnus_ci?", "bagnus_pilot?") },
+    { DATABASE_URL: ciDatabase.DATABASE_URL.replace("127.0.0.1", "172.18.0.2") },
+    { DATABASE_URL: ciDatabase.DATABASE_URL.replace("5432", "5439") },
+    { DATABASE_URL: ciDatabase.DATABASE_URL.replace("//bagnus:", "//other:") },
+    { DATABASE_URL: ciDatabase.DATABASE_URL + "&host=database.invalid" },
+    { INTAKE_TEST_DATABASE_URL: ciDatabase.DATABASE_URL },
+  ]) assert.throws(() => intakeTestDatabase({ ...ciDatabase, ...overrides }), /verified disposable loopback/);
+});
+test("CI admite la IP variable solo con identidad exacta del clúster, base, usuario y puerto esperados", () => {
+  const config = intakeTestDatabase(ciDatabase);
+  const identity = { db: "bagnus_ci", user: "bagnus", port: 5432, host: "172.18.0.2", systemIdentifier: ciDatabase.INTAKE_CI_POSTGRES_SYSTEM_ID };
+  for (const host of ["172.18.0.2", "172.22.0.7"]) assert.doesNotThrow(() => assertIntakeTestIdentity(config, { ...identity, host }));
+  for (const host of ["172.18.0.2", "10.0.0.4", "192.168.1.2", "127.0.0.1"]) {
+    assert.throws(() => assertIntakeTestIdentity(config, { ...identity, host, systemIdentifier: "9876543210987654321" }));
+  }
+  for (const changes of [{ db: "bagnus_pilot" }, { user: "other" }, { port: 5439 }, { host: null }, { systemIdentifier: null }]) {
+    assert.throws(() => assertIntakeTestIdentity(config, { ...identity, ...changes }));
+  }
+});
+test("local conserva loopback estricto y compara base, usuario y puerto con su URL descartable", () => {
+  const config = intakeTestDatabase({ INTAKE_TEST_DATABASE_URL: "postgresql://intake_test@127.0.0.1:5439/bagnus_intake_test_guard" });
+  const identity = { db: "bagnus_intake_test_guard", user: "intake_test", port: 5439, host: "127.0.0.1", systemIdentifier: null };
+  assert.doesNotThrow(() => assertIntakeTestIdentity(config, identity));
+  for (const changes of [{ host: "172.18.0.2" }, { db: "bagnus_intake_test_other" }, { db: "bagnus_pilot" }, { port: 5432 }, { user: "other" }]) {
+    assert.throws(() => assertIntakeTestIdentity(config, { ...identity, ...changes }));
+  }
+});
 
 test("configuración descartable rechaza parámetros que puedan desviar la conexión antes de abrir sockets", async () => {
   const previous = process.env.INTAKE_TEST_DATABASE_URL;

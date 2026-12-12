@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, test } from "node:test";
+import { after, before, test } from "node:test";
 import { randomUUID, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
@@ -10,20 +10,25 @@ import { preparePreview, processIntakeOnce, type IncomingIntakeEvent, type Intak
 import { processingFailure } from "../../src/modules/intake-assistant/infrastructure/intake-configuration.ts";
 import { PocError } from "../../src/modules/intake-assistant/infrastructure/poc-providers.ts";
 import { extractionCases } from "../../scripts/fixtures/whatsapp-intake.ts";
+import { intakeTestDatabase, assertIntakeTestIdentity, type IntakeTestIdentity } from "../helpers/intake-test-database.ts";
 
 // No dotenv/global prisma import; fail closed before any network connection.
-const url = process.env.INTAKE_TEST_DATABASE_URL ?? (process.env.GITHUB_ACTIONS === "true" ? process.env.DATABASE_URL : undefined);
-if (!url) throw new Error("Use npm run test:intake:integration for a disposable local database");
-const target = new URL(url);
-if (!/^postgres(?:ql)?:$/.test(target.protocol) || target.hostname !== "127.0.0.1" || target.hash ||
-    [...target.searchParams].some(([key, value]) => key !== "schema" || value !== "public") || target.searchParams.getAll("schema").length > 1 ||
-    !(/^\/bagnus_intake_test_[a-z0-9_]+$/.test(target.pathname) || (process.env.GITHUB_ACTIONS === "true" && target.pathname === "/bagnus_ci"))) {
-  throw new Error("A verified disposable loopback database is required");
-}
+const database = intakeTestDatabase(process.env);
+const { url } = database;
 const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async () => { throw new Error("Real provider calls are forbidden in integration tests"); };
 after(async () => { await client.$disconnect(); globalThis.fetch = originalFetch; });
+before(async () => {
+  const rows = database.mode === "github-actions"
+    ? await client.$queryRaw<IntakeTestIdentity[]>`SELECT current_database()::text AS db, current_user::text AS "user",
+        host(inet_server_addr()) AS host, inet_server_port() AS port, system_identifier::text AS "systemIdentifier" FROM pg_control_system()`
+    : await client.$queryRaw<IntakeTestIdentity[]>`SELECT current_database()::text AS db, current_user::text AS "user",
+        host(inet_server_addr()) AS host, inet_server_port() AS port, NULL::text AS "systemIdentifier"`;
+  // Fail the suite before any fixture writes if connection identity is wrong.
+  assert.equal(rows.length, 1);
+  assertIntakeTestIdentity(database, rows[0]);
+});
 const now = new Date("2026-12-11T21:00:00Z");
 const complete = extractionCases.find(item => item.id === "complete")!.expected;
 const preview = preparePreview(complete);
@@ -44,9 +49,6 @@ async function fixture(work: (store: PrismaIntakeStore, userId: string) => Promi
 }
 
 test("H1 migrations install uniqueness, foreign keys and one-active-draft constraint on a disposable database", async () => {
-  const identity = await client.$queryRaw<Array<{ db: string; host: string }>>`SELECT current_database() AS db, host(inet_server_addr()) AS host`;
-  assert.equal(identity[0].host, "127.0.0.1");
-  assert.ok(identity[0].db.startsWith("bagnus_intake_test_") || identity[0].db === "bagnus_ci");
   const indexes = await client.$queryRaw<Array<{ indexname: string }>>`SELECT indexname FROM pg_indexes WHERE tablename = 'intake_drafts'`;
   assert.ok(indexes.some(item => item.indexname === "intake_drafts_one_active_per_user"));
   const constraints = await client.$queryRaw<Array<{ conname: string }>>`SELECT conname FROM pg_constraint WHERE conname IN ('intake_events_valid_work', 'intake_drafts_positive_version', 'intake_outbox_valid_work')`;
