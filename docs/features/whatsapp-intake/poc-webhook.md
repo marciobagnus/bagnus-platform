@@ -1,5 +1,7 @@
 # Webhook temporal de WhatsApp — Etapa 1
 
+**Guía histórica del modo POC:** el nuevo [Hito 1 local](./milestone1.md) comparte seguridad HTTP y agrega un modo durable con flag independiente. No fue publicado; el flag de POC y las variables cloud permanecen sin cambios. El [plan MVP](./plan.md) define el alcance vigente.
+
 Estado: **POC técnicamente completada; receptor deshabilitado en la configuración vigente**, según confirmación manual del responsable. La base se publicó mediante merge autorizado de la PR #14 a `main` (`f73ba68`); Vercel informó Production exitoso. Durante las pruebas se comprobaron GET sin parámetros → 400, POST sin firma → 401, validación del callback/Verify Token y suscripción a `messages` en Meta, audio entrante y retorno del botón. Después del retiro confirmado, GET y POST devuelven 404. La ampliación en `fix/whatsapp-audio-diagnostic` modifica utilidades locales, comparación diagnóstica, rotulado opcional de demo en el adaptador Meta y pruebas/documentación, sin cambiar el código del receptor ni variables cloud. Consolidación Git autorizada hasta la PR y CI, sin merge ni nuevos despliegues. No autoriza Etapa 2. Evidencia y revisión histórica pendiente: [cierre técnico](./stage1-closeout.md).
 
 Revisión previa: [stage1-review.md](./stage1-review.md), con evidencia del build y procedimiento de publicación/rollback. El merge y su despliegue automático se autorizaron después de ese informe y finalizaron correctamente. Esta entrega local no autoriza una nueva publicación ni cambios en Vercel/Meta.

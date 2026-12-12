@@ -1,97 +1,72 @@
-# Asistente de ingresos por WhatsApp — plan aprobado
+# Asistente de ingresos por WhatsApp — roadmap MVP aprobado
 
-Fecha: 11/12/2026. Rama: `feat/whatsapp-intake`.
+Fecha: 11/12/2026. Rama de implementación local: `feat/whatsapp-intake-h1`, desde `main` (`e4c97e2`, PR #15). Este alcance sustituye el roadmap por etapas técnicas del brief original; la evidencia de Etapa 1 se conserva en [stage1-closeout.md](./stage1-closeout.md).
 
-**Estado de cierre:** la base de Etapa 1 se publicó mediante la PR #14 con autorización posterior a este plan. El responsable completó pruebas reales de audio, extracción y transporte bidireccional de una demo independiente. La consolidación en `fix/whatsapp-audio-diagnostic` está autorizada hasta commit, push, PR y verificación de CI, sin merge ni nuevos despliegues. [Cierre técnico y operativo vigente](./stage1-closeout.md): viabilidad tecnológica demostrada, fiabilidad operativa no demostrada; desuscripción Meta, flag deshabilitado/redeploy en Vercel y GET/POST 404 confirmados manualmente el 11/12/2026 aproximadamente a las 18:20 UTC-3. Queda pendiente revisar la accesibilidad de despliegues históricos. Las restricciones y autorizaciones iniciales citadas abajo se conservan como historia del plan.
+## Objetivo de la primera demostración
 
-Este documento registra la arquitectura aprobada y la aclaración posterior del responsable. Reemplaza las propuestas anteriores de crear otro proyecto Vercel y otra base cloud permanente. La implementación autorizada comprende documentación y **exclusivamente Etapa 1**. Evidencias, configuración y pendientes: [POC de proveedores](./poc-providers.md).
+El responsable envía un audio desde su WhatsApp personal al número de prueba Meta, recibe automáticamente un resumen, completa/corrige datos por texto, confirma con un botón y consulta cliente, máquina y reparación efectivamente registrados en Bagnus Platform. Todo en la nube, sin utilidad local, consola ni computadora encendida durante el ingreso.
 
-## 1. Entorno y límites
+Solo clientes y máquinas nuevos; un operador y un borrador activo por operador. Datos de negocio exclusivamente ficticios. El número personal del operador es configuración privada, no un dato de cliente. Las coincidencias de entidades existentes detienen el ingreso; no se vinculan, fusionan ni modifican automáticamente. No crear otro proyecto Vercel, otra base permanente ni un servicio externo de colas.
 
-Bagnus Platform está íntegramente en fase piloto: no se utiliza operativamente en el taller ni tiene usuarios productivos.
+## Autorización vigente
 
-- Reutilizar el proyecto Vercel existente y su URL, sin modificar automáticamente su rama de publicación ni habilitar Preview.
-- Reutilizar `bagnus_pilot` únicamente después de verificar que contiene datos de prueba y realizar un respaldo verificable. Esa verificación todavía está pendiente.
-- Mantener PostgreSQL descartable para integración automatizada; nunca ejecutar estas pruebas contra `bagnus_pilot`.
-- No crear otro proyecto Vercel ni otra base cloud permanente salvo necesidad técnica justificada y aprobada.
-- Mantener la rama `feat/whatsapp-intake`, flags, arquitectura modular, seguridad, idempotencia e integridad transaccional.
-- Preparar la separación futura de ambientes mediante configuración y adaptadores; no implementar infraestructura anticipada de producción.
-- Objetivo de costo incremental: USD 0. No habilitar pagos, upgrades ni contratar servicios.
+Se autorizaron documentación, rama desde `main`, checklist Hito 0 e implementación local **exclusivamente del Hito 1**, con migración aditiva y pruebas sobre PostgreSQL local descartable. Tras aprobar la auditoría, el responsable autorizó el 12/12/2026 el commit, push, creación de PR hacia `main` y validación del CI remoto con PostgreSQL descartable. No se autorizaron merge, despliegues, cambios Meta/Vercel/Neon, llamadas reales ni acceso del agente a `bagnus_pilot`. **Hito 2 requiere aprobación independiente.** Los chequeos cloud no bloquean el flujo Git autorizado.
 
-**Autorización inicial:** no comprendía despliegues, migraciones, escrituras sobre PostgreSQL cloud, cambios en los casos de uso existentes, commits, push ni merge. El flujo Git/publicación de la PR #14 recibió aprobación específica posterior. La consolidación actual autoriza commit, push, PR y CI habitual con base descartable; no merge, nuevos despliegues ni cambios cloud. La utilidad de POC no necesita `DATABASE_URL` ni accede a ninguna base.
+El responsable informó Fluid Compute habilitado, Schedules disponible sin consumo y consumos Vercel/Neon bajos. También confirmó datos exclusivamente de demostración y sin uso operativo en el piloto, con 14 migraciones aplicadas y dos anteriores pendientes en `main`, además de la nueva H1. La rama temporal de respaldo `backup-pre-intake-h1` fue creada, pero **su contenido y restauración todavía no están verificados**. Esto no autoriza migraciones: corresponde reconciliar el historial cloud, revisar las migraciones anteriores y verificar el respaldo antes de pedir autorización específica. Evidencia declarada y pendientes: [Hito 0](./milestone0-checklist.md).
 
-## 2. Arquitectura conservada
+La base de POC se publicó por PR #14/#15 con aprobaciones anteriores. El webhook del dominio vigente quedó deshabilitado y GET/POST 404 fueron comprobados; la accesibilidad de deployments históricos sigue pendiente. No reactivar la POC para implementar el asistente.
 
-El módulo `src/modules/intake-assistant` seguirá las capas de dominio, aplicación e infraestructura. Las carpetas se crearán cuando tengan contenido; la POC no necesita un dominio conversacional todavía.
+## Hitos y aceptación
 
-- Adaptadores pequeños para Meta y Groq mediante HTTP nativo, sin frameworks de agentes ni SDK adicional.
-- Zod como única dependencia nueva, limitada a entradas del módulo y conversión a JSON Schema.
-- Persistencia futura: `IntakeEvent`, `IntakeDraft` e `IntakeOutboxMessage`. No crear estas tablas en Etapa 1.
-- Un borrador activo por operador/canal; confirmación por ID y versión; estados terminales inmutables.
-- Reutilizar `registerCustomer`, `registerMachineIntake` y `registerRepairOrder`. Adaptar mínimamente sus repositorios para participar en una transacción compartida **en Etapa 4**, preservando sus contratos actuales.
-- En una transacción: revalidar actor/identidades, crear o vincular entidades, crear orden e historial, confirmar borrador, aplicar evento y registrar salida pendiente. Sin llamadas externas dentro de la transacción.
-- Preservar atribución al usuario interno real e índice SQL de una reparación abierta por máquina. Recuperación futura mediante endpoints de soporte exclusivos de ADMIN, sin pantalla adicional.
-
-La IA extrae propuestas; el backend valida campos, permisos, coincidencias y escrituras. No actualizar automáticamente clientes existentes, reasignar máquinas ni elegir identidades ambiguas. Teléfono y DNI son únicos en la base actual; la serie no es única.
-
-Campos reales de nuevas altas:
-
-| Entidad | Obligatorios | Opcionales |
+| Hito | Alcance | Aceptación |
 |---|---|---|
-| Cliente | Nombre, apellido, teléfono | DNI, email, dirección |
-| Máquina | Cliente, marca, tipo | Modelo, serie |
-| Orden | Máquina, falla informada | Accesorios |
+| 0. Preparar piloto | Operador/usuario real, cuotas y credenciales, configuración, revisión de deployments históricos. Verificación de datos ficticios y respaldo antes de cualquier escritura cloud | [Checklist](./milestone0-checklist.md) separado en comprobaciones locales y manuales; autorizaciones específicas registradas antes del despliegue |
+| 1. Audio y respuesta automáticos | Recepción durable, eventos/borradores/outbox, deduplicación, leases, recuperación, Whisper/GPT-OSS y vista previa saliente | Con HTTP simulado y PostgreSQL descartable, audio recibido genera exactamente un borrador y una respuesta lógica, sin altas de negocio; recuperación no repite efectos |
+| 2. Conversación y confirmación | Completar/corregir por texto, versiones, botones válidos y confirmación atómica de entidades nuevas | Una confirmación válida crea cliente, máquina, reparación e historial juntos; rollback completo, sin duplicados, sin confirmación obsoleta o usuario revocado |
+| 3. Demostración cloud | Publicación y activación autorizadas, ensayo breve y ejecución por el responsable | Flujo completo desde WhatsApp y consulta del UUID/enlace real en las pantallas existentes, sin PC de soporte |
 
-La orden nace en `RECEIVED`, con resolución y fecha de entrega nulas. Se devuelve su UUID real; no introducir numeración correlativa. Mantener diagnóstico gratuito, flujo de cinco estados y reglas financieras existentes.
+La primera vista previa de Hito 1 no ofrece botones de confirmación ni simula registrar una orden. Los textos/botones entrantes reciben una explicación del alcance; completar/corregir pertenece al Hito 2. Detalle local, configuración y pruebas: [milestone1.md](./milestone1.md).
 
-Recepción futura: firma HMAC sobre bytes originales, autorización, persistencia antes del ACK, adquisición atómica con lease y procesamiento serial por operador. `after()` dispara trabajo, pero no garantiza durabilidad. Checkpoints, versionado y salida pendiente permiten recuperar sin repetir efectos. Un lease vencido no habilita al worker antiguo a guardar resultados.
+## Arquitectura mínima
 
-Confirmaciones antiguas, de otro operador o tras vencimiento no crean órdenes. Las correcciones no borran campos no mencionados. Los cambios concurrentes de identidad exigen un nuevo resumen. Las notificaciones fallidas no recrean órdenes y se respeta la ventana de mensajería.
+- Mantener `src/modules/intake-assistant`, HTTP nativo, Zod y adaptadores Meta/Groq existentes. Sin agentes, nuevo SDK de IA, proveedor alternativo, bus genérico o framework de workflows.
+- `POST /api/webhooks/whatsapp`: HMAC sobre bytes originales, comparación segura, autorización exacta WABA/número/operador y validación de lote antes de persistir. Firma inválida no accede a PostgreSQL.
+- Tres tablas técnicas: `IntakeEvent`, `IntakeDraft`, `IntakeOutboxMessage`. No modificar tablas de clientes, máquinas u órdenes en Hito 1. Asociación operador → usuario activo mediante configuración privada, sin tabla/pantalla nueva.
+- Guardar antes del ACK; procesamiento inmediato con `after()`. La base conserva estado, checkpoint y lease con token que impide al worker antiguo aplicar resultados. FIFO por operador, trabajo y reintentos acotados.
+- Recuperación por endpoint autenticado y futuro Schedule estático en el Vercel existente. Sin scheduler habilitado en esta entrega local. No depender solo de `after()` ni de reentregas posteriores a un 200.
+- Una salida lógica por evento. Si el resultado de envío es incierto, conservar `UNKNOWN` y no reenviar a ciegas. No prometer exactly-once de entrega en WhatsApp.
+- Flags apagados por defecto; con Hito 1 habilitado se exige `INTAKE_DRY_RUN=true`. El código no contiene ruta de escritura de negocio. Preview/Development de Vercel permanecen cerrados.
 
-## 3. Etapa 1 — POC acotada
+En el futuro Hito 2, reutilizar **`registerCustomer` + `registerMachineIntake`** en una transacción compartida. `registerMachineIntake` ya crea máquina y reparación: no llamar además a `registerRepairOrder` para ese recorrido. Adaptar mínimamente repositorios para aceptar el cliente transaccional, sin transacciones anidadas ni duplicar reglas. `registerRepairOrder` queda disponible para una futura máquina existente, fuera de esta demo.
 
-Utilidad local explícita, independiente de Next.js y Prisma. No cargar dotenv ni archivos `.env`. La documentación de configuración detalla las variables necesarias, sin valores sensibles.
+Confirmación futura: revalidar actor, permisos, ID/versión/vigencia del borrador y conflictos; crear entidades/historial, confirmar borrador y registrar respuesta pendiente en una única transacción. Sin llamadas externas dentro de ella. Mantener el índice de una reparación abierta por máquina y auditoría del usuario real. La respuesta final informa el UUID real después del commit; un fallo de notificación no recrea una orden.
 
-1. **Preflight:** comprobar configuración sin revelar valores, acceso a modelos y pertenencia del número a la cuenta Meta. La condición de recurso de prueba y las cuotas gratuitas requieren verificación manual en las consolas; la API no las certifica.
-2. **Whisper:** probar hasta tres audios ficticios breves, incluido OGG/Opus originado en WhatsApp, con `whisper-large-v3`, idioma `es`, métricas y referencia anotada. Probar OGG directamente, sin conversión preventiva.
-3. **GPT-OSS 20B:** hasta cinco extracciones por evaluación: completo, faltantes, corrección, números e instrucciones no confiables. JSON Schema estricto, objetos cerrados, nulos para desconocidos y validación local. No permitir IDs, SQL ni estados arbitrarios.
-4. **Meta:** verificar el número, descargar un medio ficticio por ID y enviar un resumen de demostración con tres botones inertes. La aceptación de la API no prueba entrega ni recepción de la respuesta del botón.
+## Imprescindible y postergable
 
-No ejecutar evaluaciones reales desde CI por defecto. Las llamadas reales requieren credenciales disponibles en el proceso y confirmación manual de cuota gratuita y datos ficticios. No reintentar automáticamente 401/403/429/errores de red; detener y documentar. No sustituir modelos ni proveedores automáticamente.
-
-La recepción completa requiere un endpoint HTTPS adecuado. El receptor temporal de Etapa 1 se publicó en `/api/webhooks/whatsapp` con autorización posterior del responsable, sin persistencia ni efectos de negocio. Su alcance, seguridad, logs mínimos y límites se documentan en [POC webhook](./poc-webhook.md). Se reutilizó `bagnus-platform-pilot`; no reutilizar el receptor observacional como receptor definitivo del asistente. Cualquier nueva publicación requiere autorización específica.
-
-**Registro de autorización:** inicialmente las cuentas no estaban configuradas y se prepararon utilidad/adaptadores con respuestas simuladas. Posteriormente se autorizaron el webhook, la PR #14, su merge y despliegue automático. El responsable ejecutó las pruebas reales y confirmó HTTPS, audio, extracción, entrega de la demo independiente y retorno del botón. Se conservan los errores históricos y las limitaciones de exactitud en [POC de proveedores](./poc-providers.md). Tras confirmar manualmente el retiro de la configuración vigente, autorizó consolidar estos cambios hasta la PR y verificar su CI, sin merge, nuevas modificaciones cloud ni Etapa 2.
-
-## 4. Aceptación, pruebas y roadmap
-
-Etapa 1 se valida contra proveedores solamente al disponer de evidencia de transcripción real de un audio ficticio de WhatsApp, extracción comparada con referencias, envío/recepción cuando esté autorizado el endpoint, cuotas gratuitas verificadas y ausencia de escrituras de negocio. Las pruebas simuladas no acreditan precisión del modelo ni compatibilidad real del códec.
-
-Pruebas locales con `node:test` y HTTP inyectado: configuración, cierre del esquema, correcciones, errores/timeout, límites, modelo ausente, descarga segura, número incorrecto, ventana de atención y mensajes de demo. No necesitan claves ni PostgreSQL.
-
-| Etapa posterior | Resultado y aceptación principal |
+| Imprescindible para demo | Postergar |
 |---|---|
-| 2. Recepción recuperable | Persistencia anterior al ACK, deduplicación, lease y recuperación ADMIN |
-| 3. Conversación en dry run | Borradores versionados y aclaraciones sin escrituras de negocio |
-| 4. Confirmación atómica | Una orden por confirmación y rollback completo |
-| 5. Recuperación integral | Fallos/notificaciones recuperables, retención y consumo limitado |
-| 6. Validación cloud | Flujo completo con computadoras apagadas sobre el piloto existente |
+| Un operador autorizado, usuario activo y cuotas acotadas | Administración de múltiples operadores |
+| Audio inicial y correcciones/completado por texto | Nuevos audios de corrección, conversación libre |
+| Entidades nuevas con bloqueo de duplicados/conflictos | Vinculación de entidades existentes, búsqueda aproximada/candidatos |
+| Borrador versionado y confirmación humana | Automatización de identidad o cambios a clientes existentes |
+| Persistencia, deduplicación, transacción y recuperación mínima | Panel de soporte, colas externas, métricas avanzadas |
+| Pantallas existentes y enlace autenticado a la reparación | Pantallas adicionales del asistente |
+| Ensayos breves representativos y regresiones determinísticas | Treinta audios, benchmark estadístico y objetivo de 95% antes de la demo |
 
-No avanzar automáticamente. Las garantías se prueban junto con cada etapa. La evaluación posterior incluirá aproximadamente treinta audios, exactitud por campo, invenciones, aclaraciones y latencias mediana/p95. Las metas de 95 % de exactitud, mediana de 30 segundos y reducción del 50 % del tiempo son objetivos exploratorios, no resultados actuales. Duplicados, escrituras sin confirmación e ingresos parciales: cero en pruebas.
+Campos obligatorios del dominio: nombre, apellido y teléfono; marca y tipo; falla informada. DNI, email, dirección, modelo, serie y accesorios siguen siendo opcionales. Hito 1 registra una propuesta, no certifica identidad ni valida una futura alta por sí solo. No cambiar modelos, prompts, parámetros o referencias para forzar coincidencias.
 
-Para las etapas posteriores: conservar CI existente, integración serializada sobre PostgreSQL descartable y concurrencia explícita dentro de los escenarios. Probar reentrega, confirmación repetida, worker antiguo, colisión con formulario manual, revocación de usuario, rollback y fallo de envío tras commit. Conservar regresiones de ingreso, presupuestos, pagos y entrega.
+## Seguridad, costo y pruebas
 
-## 5. Migraciones futuras, despliegue y rollback
+Mantener USD 0 incremental como condición a verificar contra cuotas reales antes de habilitar cloud. Una transcripción y una extracción en el camino normal; respuestas de estado sin nuevas inferencias. Reintentos finitos, `Retry-After`, ventanas de atención derivadas de mensajes firmados y stop ante condiciones permanentes/pagos. No guardar audio permanente ni payload completo; retención de contenido separada de claves de deduplicación. No registrar teléfonos, transcripciones, IDs privados o errores libres en logs.
 
-Antes de modificar `bagnus_pilot`:
+Unitarias con `node:test`, HTTP inyectado y reloj controlado. Integración/concurrencia/recuperación siempre en PostgreSQL descartable; nunca en el piloto. El arnés local verifica host, puerto y base recién creada antes de migrar, sin cargar `.env`. Conservar CI y regresiones existentes.
 
-1. Verificar conexión e inventariar datos sin exponer información sensible.
-2. Acreditar su carácter ficticio; si no puede confirmarse, detenerse.
-3. Preparar y verificar respaldo y procedimiento de restauración.
-4. Presentar migraciones aditivas revisables y obtener autorización específica.
-5. Aplicarlas explícitamente, separadas del build; generar Prisma Client para el esquema correspondiente.
-6. Desplegar únicamente con autorización y flags seguros: inicialmente deshabilitado o dry run. No conectar procesos de desarrollo ni CI a la base cloud.
+El funcionamiento cloud se validará con unos pocos audios ficticios y el recorrido de completar, corregir, confirmar y consultar; no requiere alcanzar precisión operativa de producción. WER, exactitud por campo y fiabilidad operativa siguen siendo métricas distintas.
 
-Rollback: deshabilitar asistente/escrituras, pausar Meta, detener nuevas adquisiciones y conservar resultados, eventos y tablas aditivas. No borrar órdenes confirmadas ni ejecutar resets. Las invocaciones en curso también deben verificar los flags antes de escribir.
+## Cloud, migraciones y rollback futuros
 
-La futura operación real requiere revisar condiciones comerciales del hosting, privacidad, retención, backups, presupuesto y recuperación automática. La POC no habilita esos usos.
+Reutilizar `bagnus-platform-pilot` y `bagnus_pilot` solo después de acreditar datos de prueba, respaldo/restauración verificables y autorización específica. Migraciones explícitas y separadas del build. No conectar Preview, desarrollo o CI al piloto. Aprobar por separado el flujo Git/publicación y los cambios de configuración necesarios.
+
+Schedules en Hobby permanece en beta: la documentación actual indica frecuencia mínima de 15 minutos, jitter de 15 minutos y límite de 5.000 ejecuciones mensuales por equipo; las invocaciones consumen recursos de Functions. Verificar disponibilidad/cuota de la cuenta antes de configurarlo. No confundirlo con Cron Jobs legacy, limitado a una ejecución diaria. La respuesta normal no espera al Schedule y la recuperación no es inmediata. Referencias: [límites](https://vercel.com/docs/schedules/limits), [handler y CRON_SECRET](https://vercel.com/docs/schedules/handle-runs), [after](https://nextjs.org/docs/app/api-reference/functions/after).
+
+Rollback futuro: detener suscripción y deshabilitar procesamiento/recuperación con autorización, publicar la configuración deshabilitada y controlar versiones históricas. Conservar datos confirmados; no resets, eliminación de órdenes ni rollback destructivo de tablas aditivas. Ninguna de estas operaciones cloud se ejecuta en Hito 1 local.

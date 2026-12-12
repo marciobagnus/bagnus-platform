@@ -22,7 +22,7 @@ export function pocWebhookConfiguration(env: NodeJS.ProcessEnv) {
   return result.data;
 }
 
-type Configuration = NonNullable<ReturnType<typeof pocWebhookConfiguration>>;
+export type WebhookConfiguration = NonNullable<ReturnType<typeof pocWebhookConfiguration>>;
 export type PocWebhookCapture = {
   event: "whatsapp_poc_audio"; messageRef: string; sentAt: string; mediaId: string;
 } | {
@@ -74,9 +74,9 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return result.data;
 }
 
-export function collectPocWebhookEvents(payload: unknown, config: Configuration): PocWebhookCapture[] {
+export function authorizedWebhookMessages(payload: unknown, config: WebhookConfiguration) {
   const envelope = parse(envelopeSchema, payload);
-  const captures: PocWebhookCapture[] = [];
+  const messages: z.infer<typeof messagesSchema>["messages"] = [];
   for (const entry of envelope.entry) {
     if (entry.id !== config.WHATSAPP_BUSINESS_ACCOUNT_ID) throw new PocError("WEBHOOK_RESOURCE_FORBIDDEN");
     for (const change of entry.changes) {
@@ -85,6 +85,17 @@ export function collectPocWebhookEvents(payload: unknown, config: Configuration)
       if (value.metadata.phone_number_id !== config.WHATSAPP_PHONE_NUMBER_ID) throw new PocError("WEBHOOK_RESOURCE_FORBIDDEN");
       for (const message of value.messages ?? []) {
         if (message.from !== config.WHATSAPP_TEST_RECIPIENT) throw new PocError("WEBHOOK_OPERATOR_FORBIDDEN");
+        messages.push(message);
+        if (messages.length > 200) throw new PocError("WEBHOOK_EVENT_LIMIT");
+      }
+    }
+  }
+  return messages;
+}
+
+export function collectPocWebhookEvents(payload: unknown, config: WebhookConfiguration): PocWebhookCapture[] {
+  const captures: PocWebhookCapture[] = [];
+  for (const message of authorizedWebhookMessages(payload, config)) {
         // Hash wamid: the original opaque ID may encode the sender's phone.
         const common = {
           messageRef: createHash("sha256").update(message.id).digest("hex").slice(0, 24),
@@ -103,8 +114,6 @@ export function collectPocWebhookEvents(payload: unknown, config: Configuration)
           });
         }
         if (captures.length > 20) throw new PocError("WEBHOOK_EVENT_LIMIT");
-      }
-    }
   }
   return captures; // The WHOLE batch is validated before the caller emits logs.
 }

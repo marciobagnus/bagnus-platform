@@ -1,14 +1,16 @@
 # Bagnus Platform — Asistente de ingresos por WhatsApp
 
-**Versión:** 1.1 · 11/12/2026
+**Versión:** 1.2 · 11/12/2026
 
-**Estado:** arquitectura aprobada; implementación autorizada exclusivamente para documentación y Etapa 1. Cuentas configuradas y pruebas reales reportadas por el responsable; receptor temporal preparado localmente, sin autorización de despliegue.
+**Estado actual:** Etapa 1 completada/publicada por PR #14/#15 y receptor POC deshabilitado. El responsable aprobó el MVP por vertical slice y autorizó exclusivamente implementación **local del Hito 1**, migración/pruebas descartables y checklist Hito 0. Sin acceso al piloto, llamadas reales, publicaciones o cambios cloud. Hito 2 necesita revisión/aprobación posterior.
+
+**Alcance vigente y precedencia:** [plan MVP actualizado](./plan.md). El resto de este brief conserva la visión amplia original; el roadmap técnico de su sección 11 queda sustituido. Clientes/máquinas existentes, corrección por nuevos audios y evaluación de treinta muestras se postergan. El Hito 1 solo prepara vistas previas, sin botones ejecutables ni escrituras de negocio. El [checklist Hito 0](./milestone0-checklist.md) separa requisitos cloud de desarrollo local.
 
 **Módulo propuesto:** Intake Assistant (`whatsapp-intake`).
 
 **Repositorio:** Bagnus Platform existente.
 
-**Rama:** `feat/whatsapp-intake`.
+**Rama activa:** `feat/whatsapp-intake-h1`, desde `main`. La POC anterior utilizó `feat/whatsapp-intake` y `fix/whatsapp-audio-diagnostic`.
 
 **Decisiones vigentes:** [plan aprobado](./plan.md) y [POC de proveedores](./poc-providers.md). Bagnus Platform está íntegramente en piloto, sin uso operativo ni usuarios productivos. Se reutilizarán el proyecto Vercel existente y `bagnus_pilot`, previa verificación de datos ficticios, respaldo y autorización específica antes de migrar. No crear otra infraestructura cloud permanente. Esta autorización no incluye despliegues ni escrituras en PostgreSQL cloud.
 
@@ -252,9 +254,9 @@ GROQ_EXTRACT_MODEL=openai/gpt-oss-20b
 
 Reutilizar configuración existente de base de datos y autenticación, con valores separados por ambiente. Definir asociación a usuario interno, secretos de recuperación/cron si aplica y límites de procesamiento según el diseño aprobado. `INTAKE_DRY_RUN` debe impedir escrituras de negocio del asistente en el servidor, no solo ocultar botones. Mantener `.env.example` sin valores sensibles.
 
-## 11. Roadmap incremental y criterios de aceptación
+## 11. Roadmap histórico — sustituido por los hitos MVP
 
-El siguiente orden es una propuesta inicial. Codex deberá ajustarlo después de inspeccionar el repositorio, sin omitir las garantías de seguridad e integridad.
+El siguiente orden conserva la propuesta inicial y sus autorizaciones de aquel momento. No es el plan de ejecución vigente: prevalecen los cuatro hitos de [plan.md](./plan.md), con solo Hito 1 local autorizado. No confundir las etapas técnicas anteriores con Hito 2 (conversación y confirmación), todavía sin autorización de implementación.
 
 | Etapa | Entregable | Criterio de aceptación |
 |---|---|---|

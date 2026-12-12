@@ -267,14 +267,17 @@ test("ruta real exporta Node/GET/POST, valida sin sesión ni importar PostgreSQL
   const route = await import("../../src/app/api/webhooks/whatsapp/route.ts");
   assert.equal(route.runtime, "nodejs");
   assert.equal(route.dynamic, "force-dynamic");
-  assert.deepEqual(Object.keys(route).sort(), ["GET", "POST", "dynamic", "runtime"]);
+  assert.deepEqual(Object.keys(route).sort(), ["GET", "POST", "dynamic", "maxDuration", "runtime"]);
+  assert.equal(route.maxDuration, 180);
   const before = Object.fromEntries(Object.keys(configuration).map((key) => [key, process.env[key]]));
   const priorVercelEnv = process.env.VERCEL_ENV;
+  const priorIntakeFlag = process.env.INTAKE_ASSISTANT_ENABLED;
   const priorInfo = console.info, priorFetch = globalThis.fetch;
   const logs = [];
   try {
     Object.assign(process.env, configuration);
     delete process.env.VERCEL_ENV;
+    delete process.env.INTAKE_ASSISTANT_ENABLED;
     console.info = (line) => logs.push(JSON.parse(line));
     globalThis.fetch = () => { throw new Error("No provider calls permitted"); };
     assert.equal(route.GET(verification()).status, 200);
@@ -286,6 +289,7 @@ test("ruta real exporta Node/GET/POST, valida sin sesión ni importar PostgreSQL
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
     if (priorVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = priorVercelEnv;
+    if (priorIntakeFlag === undefined) delete process.env.INTAKE_ASSISTANT_ENABLED; else process.env.INTAKE_ASSISTANT_ENABLED = priorIntakeFlag;
     console.info = priorInfo;
     globalThis.fetch = priorFetch;
   }

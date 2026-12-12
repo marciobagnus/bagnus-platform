@@ -249,6 +249,9 @@ model InternalUser {
   updatedAt    DateTime
 
   sessions InternalSession[]
+  intakeEvents IntakeEvent[]
+  intakeDrafts IntakeDraft[]
+  intakeOutboxMessages IntakeOutboxMessage[]
   loginAttemptBuckets InternalLoginAttemptBucket[]
 
   passwordResetAuditsPerformed InternalPasswordResetAudit[] @relation("PasswordResetPerformedBy")
@@ -322,4 +325,92 @@ model InternalLoginAttemptBucket {
   @@index([updatedAt])
   @@index([userId])
   @@map("internal_login_attempt_buckets")
+}
+
+enum IntakeEventState {
+  RECEIVED
+  PROCESSING
+  RETRY_PENDING
+  PROCESSED
+  FAILED
+}
+
+enum IntakeDraftState {
+  COLLECTING
+  AWAITING_CONFIRMATION
+  EXPIRED
+}
+
+enum IntakeOutboxState {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  UNKNOWN
+}
+
+model IntakeEvent {
+  id String @id @db.Uuid
+  sequence BigInt @unique @default(autoincrement())
+  messageKey String @unique @db.VarChar(64)
+  userId String @db.Uuid
+  kind String @db.VarChar(16)
+  mediaId String? @db.VarChar(30)
+  sentAt DateTime
+  receivedAt DateTime @default(now())
+  state IntakeEventState @default(RECEIVED)
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseToken String? @db.Uuid
+  leaseUntil DateTime?
+  transcript String?
+  lastErrorCode String? @db.VarChar(64)
+
+  user InternalUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+  draft IntakeDraft?
+  outbox IntakeOutboxMessage?
+
+  @@unique([id, userId])
+  @@index([userId, state, sequence])
+  @@map("intake_events")
+}
+
+model IntakeDraft {
+  id String @id @db.Uuid
+  userId String @db.Uuid
+  sourceEventId String @unique @db.Uuid
+  proposal Json
+  missingFields Json
+  version Int @default(1)
+  state IntakeDraftState
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user InternalUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+  sourceEvent IntakeEvent @relation(fields: [sourceEventId, userId], references: [id, userId], onDelete: Restrict)
+
+  @@unique([sourceEventId, userId])
+  @@index([userId, state])
+  @@map("intake_drafts")
+}
+
+model IntakeOutboxMessage {
+  id String @id @db.Uuid
+  userId String @db.Uuid
+  sourceEventId String @unique @db.Uuid
+  body String @db.VarChar(4096)
+  state IntakeOutboxState @default(PENDING)
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseToken String? @db.Uuid
+  leaseUntil DateTime?
+  lastErrorCode String? @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  user InternalUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+  sourceEvent IntakeEvent @relation(fields: [sourceEventId, userId], references: [id, userId], onDelete: Restrict)
+
+  @@unique([sourceEventId, userId])
+  @@index([userId, state, createdAt])
+  @@map("intake_outbox_messages")
 }
