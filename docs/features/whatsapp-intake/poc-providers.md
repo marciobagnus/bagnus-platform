@@ -1,5 +1,7 @@
 # POC de proveedores — Etapa 1
 
+**Guía/evidencia histórica de POC:** el alcance actual aprobado es el [MVP por hitos](./plan.md). `INTAKE_ASSISTANT_ENABLED` y `INTAKE_DRY_RUN` se implementan localmente en Hito 1, sin habilitación o despliegue; las comparaciones y comandos de POC aquí descritos permanecen intactos.
+
 Fecha: 11/12/2026. Base publicada: `main`, commit `f73ba68` (PR #14). Ampliación local: `fix/whatsapp-audio-diagnostic`. Alcance: [plan aprobado](./plan.md), exclusivamente Etapa 1.
 
 **Publicación de la base:** la PR #14 fue integrada con autorización y Vercel informó un despliegue Production exitoso para `f73ba68`; el CI posterior también pasó. El [informe previo](./stage1-review.md) conserva la evidencia del build aislado y sus fallos iniciales. La ampliación actual del CLI no modifica el receptor publicado; su consolidación está autorizada hasta commit, push, PR y verificación de CI, sin merge ni nuevos despliegues. Etapa 2 no está autorizada.
@@ -315,7 +317,7 @@ Repetir el mecanismo para el token Meta cuando sea necesario. Los secretos deben
 
 Solo después de revisar las consolas y los datos a enviar, configurar `POC_FREE_QUOTA_CONFIRMED=true` y `POC_FICTITIOUS_DATA_CONFIRMED=true`. Son declaraciones manuales, no una certificación de precios por la API. No se establece ninguna de ellas automáticamente. `config` no las necesita; todos los comandos reales las exigen.
 
-La utilidad de proveedores sigue separada del servidor. Solo el receptor temporal utiliza `WHATSAPP_POC_WEBHOOK_ENABLED`, apagado por defecto, y la confirmación de datos ficticios. No activa flags del asistente: `INTAKE_ASSISTANT_ENABLED` e `INTAKE_DRY_RUN` se implementarán al integrar el flujo en etapas posteriores.
+La utilidad de proveedores sigue separada del servidor y no activa flags del asistente. El receptor temporal utiliza `WHATSAPP_POC_WEBHOOK_ENABLED`, apagado por defecto. El nuevo flujo local de [Hito 1](./milestone1.md) implementa `INTAKE_ASSISTANT_ENABLED` y exige `INTAKE_DRY_RUN=true`; no fue habilitado ni desplegado.
 
 ## Verificación local realizada
 

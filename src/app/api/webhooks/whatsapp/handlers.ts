@@ -1,6 +1,7 @@
 import {
   pocWebhookConfiguration, verifyWebhookToken, isWebhookSignature, verifyWebhookSignature,
   collectPocWebhookEvents, type PocWebhookCapture,
+  type WebhookConfiguration,
 } from "../../../../modules/intake-assistant/infrastructure/whatsapp-poc-webhook.ts";
 import { PocError } from "../../../../modules/intake-assistant/infrastructure/poc-providers.ts";
 
@@ -13,6 +14,7 @@ const statusByError: Record<string, number> = {
   WEBHOOK_EVENT_LIMIT: 413,
   WEBHOOK_BODY_TOO_LARGE: 413,
   WEBHOOK_BODY_TIMEOUT: 408,
+  WEBHOOK_RATE_LIMIT: 429,
 };
 
 function reply(body: string, status = 200) {
@@ -53,9 +55,10 @@ async function boundedBody(request: Request, timeoutMs: number) {
   }
 }
 
-export function createWhatsAppPocWebhookHandlers(dependencies: {
+export function createWhatsAppWebhookHandlers<Config extends WebhookConfiguration>(dependencies: {
   env: () => NodeJS.ProcessEnv;
-  capture: (event: PocWebhookCapture) => void;
+  configure: (env: NodeJS.ProcessEnv) => Config | null;
+  receive: (payload: unknown, config: Config) => Promise<void>;
   bodyReadTimeoutMs?: number;
 }) {
   function failure(error: unknown) {
@@ -64,7 +67,7 @@ export function createWhatsAppPocWebhookHandlers(dependencies: {
   return {
     GET(request: Request) {
       try {
-        const config = pocWebhookConfiguration(dependencies.env());
+        const config = dependencies.configure(dependencies.env());
         if (!config) return reply("Not found", 404);
         const params = new URL(request.url).searchParams;
         const mode = params.getAll("hub.mode"), token = params.getAll("hub.verify_token"), challenge = params.getAll("hub.challenge");
@@ -76,7 +79,7 @@ export function createWhatsAppPocWebhookHandlers(dependencies: {
     },
     async POST(request: Request) {
       try {
-        const config = pocWebhookConfiguration(dependencies.env());
+        const config = dependencies.configure(dependencies.env());
         if (!config) return reply("Not found", 404);
         const signature = request.headers.get("x-hub-signature-256");
         if (!isWebhookSignature(signature)) return reply("Invalid signature", 401);
@@ -87,11 +90,21 @@ export function createWhatsAppPocWebhookHandlers(dependencies: {
         let payload: unknown;
         try { payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
         catch { return reply("Invalid payload", 400); }
-        const captures = collectPocWebhookEvents(payload, config);
-        for (const event of captures) dependencies.capture(event);
-        // POC observation only. No durable inbox, processing, downloads or business effects.
+        await dependencies.receive(payload, config);
         return reply("EVENT_RECEIVED");
       } catch (error) { return failure(error); }
     },
   };
+}
+
+export function createWhatsAppPocWebhookHandlers(dependencies: {
+  env: () => NodeJS.ProcessEnv;
+  capture: (event: PocWebhookCapture) => void;
+  bodyReadTimeoutMs?: number;
+}) {
+  return createWhatsAppWebhookHandlers({ ...dependencies, configure: pocWebhookConfiguration,
+    receive: async (payload, config) => {
+      for (const event of collectPocWebhookEvents(payload, config)) dependencies.capture(event);
+    },
+  });
 }

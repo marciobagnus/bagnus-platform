@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test"
+    "test": "node --test",
+    "test:intake:integration": "node scripts/test-intake-disposable.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",

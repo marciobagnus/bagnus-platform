@@ -349,4 +349,13 @@ export class MetaPocClient {
     // Acceptance is not evidence of delivery. Keep the identifier in memory only.
     return { accepted: true, messageId: response.messages[0].id };
   }
+
+  async sendPreview(body: string, recipient: string, lastInboundAt: Date, now = Date.now()) {
+    assertDemoDestination(recipient, lastInboundAt.toISOString(), now);
+    if (!body.trim() || body.length > 4096) throw new PocError("PREVIEW_SIZE_LIMIT");
+    decode(await this.call(`${this.config.phoneNumberId}/messages`, {
+      messaging_product: "whatsapp", recipient_type: "individual", to: recipient,
+      type: "text", text: { body, preview_url: false },
+    }), z.object({ messages: z.array(z.object({ id: z.string().min(1) })).min(1) }), "meta");
+  }
 }

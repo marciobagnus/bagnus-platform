@@ -76,6 +76,7 @@ Gracias a esto, las reglas del negocio se pueden probar de forma aislada, sin ba
 | `quotes` | Presupuestos y decisiones del cliente |
 | `payments` | Pagos y cuenta calculada; diagnóstico gratuito |
 | `users` | Usuarios internos, sesiones, control de acceso por roles y auditoría |
+| `intake-assistant` | MVP experimental de ingreso por audio de WhatsApp; Hito 1 local de vista previa, apagado por defecto y sin altas de negocio |
 
 ## Reglas de negocio
 
@@ -150,6 +151,7 @@ El piloto está desplegado en **Vercel**, conectado a una base de datos PostgreS
 
 ## Documentación adicional
 
+- [`docs/features/whatsapp-intake/plan.md`](docs/features/whatsapp-intake/plan.md): roadmap aprobado de la demostración WhatsApp, checklist previo y límites del Hito 1 local.
 - [`docs/SIMPLIFIED_REPAIR_WORKFLOW.md`](docs/SIMPLIFIED_REPAIR_WORKFLOW.md): flujo de reparación, implementación y verificación.
 
 ## Autor

@@ -1,5 +1,7 @@
 # Cierre técnico de Etapa 1 — POC WhatsApp
 
+**Registro histórico:** la PR #15 se integró mediante squash en `e4c97e2`, con CI y despliegue automático exitosos; GET/POST 404 del dominio principal comprobados después. El nuevo alcance aprobado es el [MVP por hitos](./plan.md), con implementación local de Hito 1 en otra rama; no reactiva el webhook ni habilita Hito 2. Se conserva abajo la evidencia y autorizaciones correspondientes al cierre de la POC.
+
 Fecha: 11/12/2026. Rama revisada: `fix/whatsapp-audio-diagnostic`. Base publicada: `main`, `f73ba68`, PR #14. El responsable autorizó la consolidación de estos cambios mediante commit, push y PR hacia `main`, con verificación de CI; no autorizó merge, nuevos despliegues ni Etapa 2.
 
 ## Dictamen
